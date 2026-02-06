@@ -1,0 +1,16 @@
+{
+  "name": "STUNNWOOD POS",
+  "short_name": "STUNNWOOD",
+  "description": "Premium Wooden Gift Shop Point of Sale System",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d97706",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

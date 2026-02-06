@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.exe
+POS_System/
+POS_System.zip

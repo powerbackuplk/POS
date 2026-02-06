@@ -1,0 +1,38 @@
+{
+  "name": "pos-system",
+  "version": "1.0.0",
+  "description": "Wooden Gift Shop POS System",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "package": "electron-packager . \"POS System\" --platform=win32 --arch=x64 --out=dist/packaged --overwrite --icon=dist/.icon-ico/icon.ico"
+  },
+  "build": {
+    "appId": "com.pos.system",
+    "productName": "POS System",
+    "directories": {
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "YOUR_GITHUB_USERNAME",
+        "repo": "YOUR_REPO_NAME"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "logo.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3",
+    "electron-packager": "^17.1.2"
+  },
+  "dependencies": {
+    "electron-updater": "^6.7.3"
+  }
+}
