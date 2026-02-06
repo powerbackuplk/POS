@@ -18,8 +18,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "YOUR_GITHUB_USERNAME",
-        "repo": "YOUR_REPO_NAME"
+        "owner": "powerbackuplk",
+        "repo": "POS"
       }
     ],
     "win": {
