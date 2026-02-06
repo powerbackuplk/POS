@@ -1,6 +1,6 @@
 {
   "name": "pos-system",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Wooden Gift Shop POS System",
   "main": "main.js",
   "scripts": {

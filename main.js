@@ -35,6 +35,10 @@ ipcMain.on('restart_app', () => {
     autoUpdater.quitAndInstall();
 });
 
+ipcMain.on('check_for_updates', () => {
+    autoUpdater.checkForUpdatesAndNotify();
+});
+
 app.whenReady().then(() => {
     createWindow();
 
