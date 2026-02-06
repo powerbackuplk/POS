@@ -1,7 +1,7 @@
 // --- Configuration & Utilities ---
 const db = new Dexie('StunnWoodDB');
-db.version(2).stores({
-    products: '++id, name, code, retailPrice, wholesalePrice, stock, image',
+db.version(3).stores({
+    products: '++id, name, code, retailPrice, wholesalePrice, stock, image, category',
     sales: '++id, date, total, discount, type, cashier, paymentMethod',
     users: '++id, username, pin, role, name',
     vouchers: '++id, code, amount, type, isActive'
@@ -45,11 +45,12 @@ const state = {
     priceType: 'retail',
     currentView: 'dashboard',
     currentUser: null,
-    version: '1.0.1',
+    version: '1.0.2',
     releaseDate: 'Feb 06, 2026',
     developer: 'powerbackup.lk',
     lastBackup: localStorage.getItem('last_backup_time') || 'Never',
-    appliedVoucher: null
+    appliedVoucher: null,
+    selectedCategory: 'All'
 };
 
 // --- Auth System ---
@@ -327,6 +328,7 @@ async function renderInventory() {
                                     <th class="px-6 py-3">Image</th>
                                     <th class="px-6 py-3">Code</th>
                                     <th class="px-6 py-3">Name</th>
+                                    <th class="px-6 py-3">Category</th>
                                     <th class="px-6 py-3 text-right">Retail Price</th>
                                     <th class="px-6 py-3 text-right">Wholesale</th>
                                     <th class="px-6 py-3 text-center">Stock</th>
@@ -357,6 +359,7 @@ function generateInventoryRows(products) {
             </td>
             <td class="px-6 py-4 font-mono text-xs text-slate-500 bg-slate-50/50">${p.code}</td>
             <td class="px-6 py-4 font-medium text-slate-800">${p.name}</td>
+            <td class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">${p.category || 'Uncategorized'}</td>
             <td class="px-6 py-4 text-right">${formatCurrency(p.retailPrice)}</td>
             <td class="px-6 py-4 text-right text-slate-500">${formatCurrency(p.wholesalePrice)}</td>
             <td class="px-6 py-4 text-center">
@@ -569,6 +572,10 @@ async function renderPOS() {
                     </div>
                 </div>
                 
+                <div id="pos-category-filter" class="px-4 py-2 bg-white border-b border-slate-200 flex gap-2 overflow-x-auto no-scrollbar">
+                    ${await generateCategoryFilters(products)}
+                </div>
+                
                 <div id="pos-product-list" class="flex-1 overflow-y-auto p-4 content-start">
                     <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         ${generateProductCards(products)}
@@ -720,13 +727,43 @@ function generateProductCards(products) {
 
 async function filterPOSProducts(query) {
     const all = await db.products.toArray();
-    const filtered = all.filter(p => p.name.toLowerCase().includes(query.toLowerCase()) || p.code.toLowerCase().includes(query.toLowerCase()));
+    const q = query.toLowerCase();
+
+    let filtered = all.filter(p => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
+
+    if (state.selectedCategory !== 'All') {
+        filtered = filtered.filter(p => p.category === state.selectedCategory);
+    }
 
     const container = document.querySelector('#pos-product-list > div');
     if (container) {
         container.innerHTML = generateProductCards(filtered);
         lucide.createIcons();
     }
+}
+
+async function generateCategoryFilters(products) {
+    const categories = ['All', ...new Set(products.map(p => p.category).filter(c => c))];
+    return categories.map(cat => `
+        <button onclick="setPOSCategory('${cat}')" 
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap
+            ${state.selectedCategory === cat ? 'bg-primary text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">
+            ${cat}
+        </button>
+    `).join('');
+}
+
+async function setPOSCategory(cat) {
+    state.selectedCategory = cat;
+    const products = await db.products.toArray();
+
+    // Update Filter UI
+    const filterContainer = document.getElementById('pos-category-filter');
+    if (filterContainer) {
+        filterContainer.innerHTML = await generateCategoryFilters(products);
+    }
+
+    filterPOSProducts(document.getElementById('pos-search-input').value);
 }
 
 async function addToCart(id) {
@@ -1159,9 +1196,20 @@ function openProductModal(id = null) {
                                 </button>
                             </div>
                         </div>
-                         <div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
                             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Stock Qty</label>
                             <input type="number" name="stock" required value="${data.stock}" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category</label>
+                            <input type="text" name="category" list="category-list" value="${data.category || ''}" placeholder="e.g. Toys, Gift" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all">
+                            <datalist id="category-list">
+                                <option value="Wooden Items">
+                                <option value="Gifts">
+                                <option value="Toys">
+                                <option value="Home Decor">
+                            </datalist>
                         </div>
                     </div>
                     
@@ -1273,6 +1321,7 @@ async function saveProduct(e, id) {
         retailPrice: parseFloat(formData.get('retailPrice')),
         wholesalePrice: parseFloat(formData.get('wholesalePrice')),
         stock: parseInt(formData.get('stock')),
+        category: formData.get('category') || 'Uncategorized',
         image: imageData
     };
 
