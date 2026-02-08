@@ -1,12 +1,113 @@
 // --- Configuration & Utilities ---
-const db = new Dexie('StunnWoodDB');
-db.version(4).stores({
-    products: '++id, name, code, retailPrice, wholesalePrice, stock, image, category',
-    sales: '++id, date, total, discount, type, cashier, paymentMethod',
-    users: '++id, username, pin, role, name',
-    vouchers: '++id, code, amount, type, isActive',
-    categories: '++id, name'
-});
+// --- Configuration & Utilities ---
+const firebaseConfig = {
+    apiKey: "AIzaSyCdk7NuN0NT-n7V3ABxaaNvyCL0BLFstVs",
+    authDomain: "stunnpos.firebaseapp.com",
+    projectId: "stunnpos",
+    storageBucket: "stunnpos.firebasestorage.app",
+    messagingSenderId: "661456323563",
+    appId: "1:661456323563:web:37f673028221a1ca1d8fae",
+    measurementId: "G-X8CKW47QXC"
+};
+
+// Initialize Firebase
+if (typeof firebase !== 'undefined') {
+    firebase.initializeApp(firebaseConfig);
+    var firestore = firebase.firestore();
+    try {
+        firestore.enablePersistence().catch(err => {
+            if (err.code == 'failed-precondition') {
+                console.warn('Persistence failed: Multiple tabs open');
+            } else if (err.code == 'unimplemented') {
+                console.warn('Persistence not supported');
+            }
+        });
+    } catch (e) { console.warn('Persistence init error', e); }
+} else {
+    console.error('Firebase SDK not loaded!');
+}
+
+// Dexie-compatible Wrapper for Firestore
+function createCollection(name) {
+    const col = firestore.collection(name);
+    return {
+        toArray: async () => {
+            const snap = await col.get();
+            return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        },
+        add: async (data) => {
+            const ref = await col.add(data);
+            return ref.id;
+        },
+        update: async (id, data) => {
+            await col.doc(id).update(data);
+            return 1;
+        },
+        delete: async (id) => {
+            await col.doc(id).delete();
+            return 1;
+        },
+        get: async (idOrQuery) => {
+            if (typeof idOrQuery === 'object') {
+                let query = col;
+                for (const key in idOrQuery) {
+                    query = query.where(key, '==', idOrQuery[key]);
+                }
+                const snap = await query.limit(1).get();
+                if (snap.empty) return undefined;
+                return { id: snap.docs[0].id, ...snap.docs[0].data() };
+            }
+            if (!idOrQuery) return undefined;
+            const doc = await col.doc(idOrQuery).get();
+            return doc.exists ? { id: doc.id, ...doc.data() } : undefined;
+        },
+        count: async () => {
+            const snap = await col.get();
+            return snap.size;
+        },
+        orderBy: (field) => ({
+            toArray: async () => {
+                const snap = await col.orderBy(field).get();
+                return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            }
+        }),
+        where: (field) => ({
+            equals: (val) => ({
+                first: async () => {
+                    const snap = await col.where(field, '==', val).limit(1).get();
+                    if (snap.empty) return undefined;
+                    return { id: snap.docs[0].id, ...snap.docs[0].data() };
+                },
+                count: async () => {
+                    const snap = await col.where(field, '==', val).get();
+                    return snap.size;
+                },
+                toArray: async () => {
+                    const snap = await col.where(field, '==', val).get();
+                    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                }
+            }),
+            equalsIgnoreCase: (val) => ({
+                first: async () => {
+                    const snap = await col.get();
+                    const doc = snap.docs.find(d => {
+                        const v = d.data()[field];
+                        return v && typeof v === 'string' && v.toLowerCase() === val.toLowerCase();
+                    });
+                    return doc ? { id: doc.id, ...doc.data() } : undefined;
+                }
+            })
+        })
+    };
+}
+
+const db = {
+    products: createCollection('products'),
+    sales: createCollection('sales'),
+    users: createCollection('users'),
+    vouchers: createCollection('vouchers'),
+    categories: createCollection('categories')
+};
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR' }).format(amount);
