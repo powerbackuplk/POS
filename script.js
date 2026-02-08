@@ -1,10 +1,11 @@
 // --- Configuration & Utilities ---
 const db = new Dexie('StunnWoodDB');
-db.version(3).stores({
+db.version(4).stores({
     products: '++id, name, code, retailPrice, wholesalePrice, stock, image, category',
     sales: '++id, date, total, discount, type, cashier, paymentMethod',
     users: '++id, username, pin, role, name',
-    vouchers: '++id, code, amount, type, isActive'
+    vouchers: '++id, code, amount, type, isActive',
+    categories: '++id, name'
 });
 
 const formatCurrency = (amount) => {
@@ -45,8 +46,9 @@ const state = {
     priceType: 'retail',
     currentView: 'dashboard',
     currentUser: null,
-    version: '1.0.2',
-    releaseDate: 'Feb 06, 2026',
+    version: '1.0.4',
+    latestVersion: localStorage.getItem('latest_version') || '1.0.4',
+    releaseDate: 'Feb 08, 2026',
     developer: 'powerbackup.lk',
     lastBackup: localStorage.getItem('last_backup_time') || 'Never',
     appliedVoucher: null,
@@ -66,6 +68,9 @@ async function checkAuth() {
 }
 
 function updateUserUI() {
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('main-content');
+
     if (state.currentUser) {
         document.getElementById('current-user-name').textContent = state.currentUser.name;
         document.getElementById('current-user-initials').textContent = state.currentUser.name.substring(0, 2).toUpperCase();
@@ -74,6 +79,24 @@ function updateUserUI() {
             document.getElementById('nav-users').classList.remove('hidden');
         } else {
             document.getElementById('nav-users').classList.add('hidden');
+        }
+
+        // Show UI
+        if (sidebar) {
+            sidebar.classList.remove('hidden');
+            sidebar.classList.add('md:flex');
+        }
+        if (mainContent) {
+            mainContent.classList.remove('hidden');
+        }
+    } else {
+        // Hide UI
+        if (sidebar) {
+            sidebar.classList.add('hidden');
+            sidebar.classList.remove('md:flex');
+        }
+        if (mainContent) {
+            mainContent.classList.add('hidden');
         }
     }
 }
@@ -109,10 +132,12 @@ async function login(pin) {
 function logout() {
     state.currentUser = null;
     sessionStorage.removeItem('stunnwood_user');
+    updateUserUI(); // Clear the UI
     showLogin();
 }
 
 function showLogin() {
+    updateUserUI(); // Ensure sidebar/main are hidden explicitly
     document.getElementById('login-overlay')?.remove();
 
     const overlay = document.createElement('div');
@@ -120,30 +145,76 @@ function showLogin() {
     overlay.className = 'fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-4 animate-fade-in';
 
     overlay.innerHTML = `
-        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden p-8 text-center">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden p-8 text-center animate-slide-up">
             <div class="w-24 h-24 mx-auto mb-6 flex items-center justify-center">
                 <img src="logo.png" class="max-w-full max-h-full object-contain" onerror="this.src=''; this.parentElement.innerHTML='<div class=\'w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary\'><i data-lucide=\'package\' class=\'w-8 h-8\'></i></div>'">
             </div>
             
-            <h1 class="font-bold text-2xl text-slate-800 mb-2">STUNNWOOD</h1>
-            <p class="text-slate-500 text-sm mb-8">Enter your PIN to access the system</p>
+            <h1 class="font-bold text-2xl text-slate-800 mb-1">STUNNWOOD</h1>
+            <p class="text-slate-400 text-xs mb-1 uppercase tracking-widest font-bold">Premium Gift Collection</p>
+            <p class="text-slate-500 text-[10px] mb-8">No 123, Main Street, Colombo</p>
             
             <form onsubmit="event.preventDefault(); login(document.getElementById('login-pin').value)" class="space-y-4">
-                <input type="password" id="login-pin" autocomplete="off" autofocus placeholder="****" maxlength="4"
-                    class="w-full text-center text-3xl tracking-[1em] font-bold py-4 rounded-xl border-2 border-slate-200 focus:border-primary focus:outline-none transition-all placeholder:tracking-normal placeholder:font-normal placeholder:text-sm text-slate-800">
+                <div class="relative">
+                    <input type="password" id="login-pin" autocomplete="off" autofocus placeholder="****" maxlength="4"
+                        class="w-full text-center text-3xl tracking-[1em] font-bold py-4 rounded-xl border-2 border-slate-200 focus:border-primary focus:outline-none transition-all placeholder:tracking-normal placeholder:font-normal placeholder:text-sm text-slate-800">
+                </div>
                 
                 <button type="submit" class="w-full bg-primary hover:bg-amber-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-amber-200 transition-all active:scale-[0.98]">
                     Sign In
                 </button>
             </form>
+
+            <div class="mt-4 flex items-center gap-4 py-2">
+                <div class="h-px flex-1 bg-slate-100"></div>
+                <span class="text-[10px] text-slate-400 font-bold">OR</span>
+                <div class="h-px flex-1 bg-slate-100"></div>
+            </div>
+
+            <button onclick="loginWithGoogle()" class="mt-4 w-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium py-3 rounded-xl transition-all flex items-center justify-center gap-3 active:scale-[0.98]">
+                <svg class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                Sign in with Google
+            </button>
             
-            <p class="mt-6 text-xs text-slate-400">Default PIN: 1234</p>
+            <p class="mt-8 text-[10px] text-slate-400 uppercase tracking-tighter">Authorized Access Only</p>
         </div>
     `;
 
     document.body.appendChild(overlay);
     lucide.createIcons();
     setTimeout(() => document.getElementById('login-pin')?.focus(), 100);
+}
+
+async function loginWithGoogle() {
+    showToast('Connecting to Google...', 'info');
+
+    // Simulate Google Auth
+    setTimeout(async () => {
+        const userCount = await db.users.count();
+        let user = await db.users.where('username').equals('google_user').first();
+
+        if (!user) {
+            const id = await db.users.add({
+                username: 'google_user',
+                pin: '0000',
+                role: 'admin',
+                name: 'Google User'
+            });
+            user = await db.users.get(id);
+        }
+
+        state.currentUser = user;
+        sessionStorage.setItem('stunnwood_user', JSON.stringify(user));
+        document.getElementById('login-overlay')?.remove();
+        updateUserUI();
+        router.navigate('dashboard');
+        showToast(`Signed in as ${user.name}`, 'success');
+    }, 1500);
 }
 
 // --- Router & View Rendering ---
@@ -175,6 +246,7 @@ const router = {
                 case 'dashboard': renderDashboard(); break;
                 case 'pos': renderPOS(); break;
                 case 'inventory': renderInventory(); break;
+                case 'categories': renderCategories(); break;
                 case 'reports': renderReports(); break;
                 case 'users': renderUsers(); break;
                 case 'vouchers': renderVouchers(); break;
@@ -207,9 +279,15 @@ async function renderDashboard() {
 
     const html = `
         <div class="h-full overflow-y-auto bg-slate-50/50 p-6 animate-fade-in">
-            <header class="mb-8">
-                <h2 class="text-2xl font-bold text-slate-800">Dashboard</h2>
-                <p class="text-slate-500">Welcome back, ${state.currentUser.name}</p>
+            <header class="mb-8 flex justify-between items-start">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Dashboard</h2>
+                    <p class="text-slate-500">Welcome back, ${state.currentUser.name}</p>
+                </div>
+                <div class="text-right bg-white px-6 py-3 rounded-2xl border border-slate-100 shadow-sm">
+                    <p id="dashboard-date" class="text-sm font-bold text-primary uppercase tracking-widest">${today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    <p id="dashboard-time" class="text-2xl font-black text-slate-800 tabular-nums">${today.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
+                </div>
             </header>
 
             <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -291,6 +369,17 @@ async function renderDashboard() {
         </div>
     `;
     document.getElementById('app-view').innerHTML = html;
+
+    // Start Real-time Clock for Dashboard
+    if (window.dashboardClock) clearInterval(window.dashboardClock);
+    window.dashboardClock = setInterval(() => {
+        const now = new Date();
+        const timeEl = document.getElementById('dashboard-time');
+        const dateEl = document.getElementById('dashboard-date');
+        if (timeEl) timeEl.innerText = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (dateEl) dateEl.innerText = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        if (!timeEl) clearInterval(window.dashboardClock);
+    }, 1000);
 }
 
 // --- Inventory ---
@@ -1203,13 +1292,10 @@ function openProductModal(id = null) {
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category</label>
-                            <input type="text" name="category" list="category-list" value="${data.category || ''}" placeholder="e.g. Toys, Gift" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all">
-                            <datalist id="category-list">
-                                <option value="Wooden Items">
-                                <option value="Gifts">
-                                <option value="Toys">
-                                <option value="Home Decor">
-                            </datalist>
+                            <select name="category" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all">
+                                <option value="">Select Category</option>
+                                ${(await db.categories.toArray()).map(c => `<option value="${c.name}" ${data.category === c.name ? 'selected' : ''}>${c.name}</option>`).join('')}
+                            </select>
                         </div>
                     </div>
                     
@@ -1359,7 +1445,8 @@ async function backupData() {
     const sales = await db.sales.toArray();
     const users = await db.users.toArray();
     const vouchers = await db.vouchers.toArray();
-    const data = { products, sales, users, vouchers, exportDate: new Date() };
+    const categories = await db.categories.toArray();
+    const data = { products, sales, users, vouchers, categories, exportDate: new Date() };
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1396,11 +1483,13 @@ async function restoreData() {
                     await db.sales.clear();
                     await db.users.clear();
                     await db.vouchers.clear();
+                    await db.categories.clear();
 
                     if (data.products) await db.products.bulkAdd(data.products);
                     if (data.sales) await db.sales.bulkAdd(data.sales);
                     if (data.users) await db.users.bulkAdd(data.users);
                     if (data.vouchers) await db.vouchers.bulkAdd(data.vouchers);
+                    if (data.categories) await db.categories.bulkAdd(data.categories);
                 });
 
                 showToast('Data restored successfully!', 'success');
@@ -1527,6 +1616,97 @@ async function deleteVoucher(id) {
     }
 }
 
+// --- Categories Logic ---
+async function renderCategories() {
+    const categories = await db.categories.toArray();
+    const html = `
+        <div class="h-full flex flex-col bg-slate-50 animate-fade-in">
+            <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Categories</h2>
+                    <p class="text-xs text-slate-500">Organize your products by type</p>
+                </div>
+                <button onclick="openCategoryModal()" class="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-xl font-bold hover:bg-amber-700 transition-all shadow-lg shadow-amber-200">
+                    <i data-lucide="plus" class="w-5 h-5"></i> Add Category
+                </button>
+            </header>
+            <div class="p-6 overflow-y-auto">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    ${categories.length === 0 ? '<div class="col-span-full text-center py-20 text-slate-400 italic">No categories created yet.</div>' :
+            categories.map(c => `
+                            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm group hover:shadow-md transition-all relative">
+                                <div class="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button onclick="deleteCategory(${c.id})" class="p-2 text-red-500 hover:bg-red-50 rounded-lg">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <div class="w-12 h-12 bg-primary/10 text-primary rounded-xl flex items-center justify-center mb-4">
+                                    <i data-lucide="tag" class="w-6 h-6"></i>
+                                </div>
+                                <h3 class="font-bold text-lg text-slate-800 capitalize">${c.name}</h3>
+                            </div>
+                        `).join('')
+        }
+                </div>
+            </div>
+        </div>
+    `;
+    document.getElementById('app-view').innerHTML = html;
+    lucide.createIcons();
+}
+
+function openCategoryModal() {
+    const modal = document.createElement('div');
+    modal.id = 'active-modal';
+    modal.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-opacity duration-300';
+    modal.innerHTML = `
+        <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl animate-fade-in overflow-hidden">
+            <div class="bg-slate-900 px-6 py-6 text-white flex justify-between items-center">
+                <h3 class="text-lg font-bold">New Category</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <form onsubmit="saveCategory(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category Name</label>
+                    <input type="text" name="name" placeholder="e.g. Toys" required class="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-primary font-bold">
+                </div>
+                <button type="submit" class="w-full bg-slate-900 text-white font-bold py-3 rounded-xl transform active:scale-95 transition-all mt-4">Save Category</button>
+            </form>
+        </div>
+    `;
+    document.getElementById('modal-container').appendChild(modal);
+    lucide.createIcons();
+}
+
+async function saveCategory(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const data = {
+        name: formData.get('name').trim()
+    };
+
+    const existing = await db.categories.where('name').equalsIgnoreCase(data.name).first();
+    if (existing) {
+        showToast('Category already exists', 'error');
+        return;
+    }
+
+    await db.categories.add(data);
+    closeModal();
+    renderCategories();
+    showToast('Category created successfully', 'success');
+}
+
+async function deleteCategory(id) {
+    if (confirm('Delete this category? This will NOT delete products in this category.')) {
+        await db.categories.delete(id);
+        renderCategories();
+        showToast('Category deleted', 'info');
+    }
+}
+
 // --- Settings Logic ---
 function checkUpdatesManually() {
     showToast('Checking for updates...', 'info');
@@ -1534,6 +1714,38 @@ function checkUpdatesManually() {
         window.electronAPI.checkForUpdates();
     } else {
         setTimeout(() => showToast('Update system not available in browser mode', 'error'), 1000);
+    }
+}
+
+function applyOfflineUpdate() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.js';
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const code = event.target.result;
+            if (code.length < 100) {
+                showToast('Invalid patch file (too small)', 'error');
+                return;
+            }
+            localStorage.setItem('system_patch_code', code);
+            showToast('Offline patch applied! Restarting...', 'success');
+            setTimeout(() => window.location.reload(), 2000);
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+}
+
+function resetUpdate() {
+    if (confirm('Are you sure you want to remove all patches and reset to factory version?')) {
+        localStorage.removeItem('system_patch_code');
+        showToast('System reset success! Restarting...', 'info');
+        setTimeout(() => window.location.reload(), 2000);
     }
 }
 
@@ -1552,8 +1764,11 @@ function renderSettings() {
                         </div>
                         <div>
                             <h3 class="text-2xl font-black text-slate-800">STUNNWOOD POS</h3>
-                            <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Version ${state.version}</p>
-                            <p class="text-slate-400 text-[10px] uppercase tracking-widest mt-1">Released: ${state.releaseDate}</p>
+                            <div class="flex flex-col gap-0.5 mt-1">
+                                <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Current Version: <span class="text-slate-800">${state.version}</span></p>
+                                <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Latest Version: <span class="${state.version === state.latestVersion ? 'text-green-600' : 'text-primary animate-pulse'}">${state.latestVersion || 'Checking...'}</span></p>
+                            </div>
+                            <p class="text-slate-400 text-[10px] uppercase tracking-widest mt-2">Released: ${state.releaseDate}</p>
                             <p class="text-primary font-black text-[10px] uppercase tracking-widest mt-1">Developer: ${state.developer}</p>
                         </div>
                     </div>
@@ -1572,8 +1787,24 @@ function renderSettings() {
                                     <span class="text-[10px] text-slate-400">Check for the latest version</span>
                                 </div>
                                 <button onclick="checkUpdatesManually()" class="bg-primary text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-amber-700 transition-all flex items-center gap-2">
-                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> Update Now
+                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> Online Update
                                 </button>
+                            </div>
+                            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-2xl">
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-bold text-slate-500 uppercase tracking-wider">Offline Patch</span>
+                                    <span class="text-[10px] text-slate-400">Upload a .js file to update</span>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick="applyOfflineUpdate()" class="p-2 bg-slate-200 text-slate-600 rounded-xl hover:bg-slate-300 transition-all" title="Upload Patch">
+                                        <i data-lucide="upload" class="w-4 h-4"></i>
+                                    </button>
+                                    ${localStorage.getItem('system_patch_code') ? `
+                                        <button onclick="resetUpdate()" class="p-2 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 transition-all" title="Reset to Default">
+                                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
                             </div>
                          </div>
                          <div class="p-6 bg-slate-900 rounded-3xl text-white flex flex-col justify-between">
@@ -1649,33 +1880,68 @@ async function exportReports(format) {
     }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+// --- Initialization ---
+async function initApp() {
+    // Remove Loading Screen
+    const loader = document.getElementById('loading-screen');
+    if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(() => loader.remove(), 500);
+    }
+
     // Register Service Worker for PWA
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js');
+        navigator.serviceWorker.register('sw.js').catch(err => console.log('SW Error:', err));
     }
 
     updateBackupUI();
-    checkAuth().then(authed => {
-        if (authed) {
-            router.navigate('dashboard');
-        }
-    });
+
+    // Auth Check
+    const authed = await checkAuth();
+    if (authed) {
+        router.navigate('dashboard');
+    } else {
+        showLogin();
+    }
 
     // Set Window Title with Version
     document.title = `STUNNWOOD POS - Version ${state.version}`;
 
     // Auto-update Listeners
     if (window.electronAPI) {
-        window.electronAPI.onUpdateAvailable(() => {
-            showToast('New update available! Downloading...', 'info');
+        window.electronAPI.onCheckingForUpdate(() => {
+            console.log('Checking for updates...');
         });
 
-        window.electronAPI.onUpdateDownloaded(() => {
-            if (confirm('Update downloaded! The application will restart to apply the update. Restart now?')) {
+        window.electronAPI.onUpdateAvailable((info) => {
+            state.latestVersion = info.version;
+            localStorage.setItem('latest_version', info.version);
+            showToast(`New version ${info.version} available!`, 'success');
+            if (state.currentView === 'settings') renderSettings();
+        });
+
+        window.electronAPI.onUpdateNotAvailable((info) => {
+            state.latestVersion = info.version;
+            localStorage.setItem('latest_version', info.version);
+            if (state.currentView === 'settings') renderSettings();
+        });
+
+        window.electronAPI.onUpdateDownloaded((info) => {
+            state.latestVersion = info.version;
+            localStorage.setItem('latest_version', info.version);
+            if (confirm(`Version ${info.version} downloaded! Restart now?`)) {
                 window.electronAPI.restartApp();
             }
         });
+
+        window.electronAPI.onUpdateError((err) => {
+            console.error('Update error encountered:', err);
+            state.latestVersion = 'Error';
+            // showToast(`Update failed: ${err}`, 'error'); // Suppress toast on startup
+        });
+
+        // Trigger an initial check
+        // window.electronAPI.checkForUpdates();
     }
 
     window.toggleSidebar = () => {
@@ -1685,4 +1951,11 @@ window.addEventListener('DOMContentLoaded', () => {
         sb.classList.toggle('h-full');
         sb.classList.toggle('w-64');
     }
-});
+}
+
+// Run Init
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}

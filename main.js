@@ -19,16 +19,33 @@ function createWindow() {
     mainWindow.loadFile('index.html');
 
     // Check for updates
-    autoUpdater.checkForUpdatesAndNotify();
+    // autoUpdater.checkForUpdatesAndNotify();
+
+    // Open DevTools by default for debugging blank screen
+    // mainWindow.webContents.openDevTools();
 }
 
 // Auto-updater events
-autoUpdater.on('update-available', () => {
-    mainWindow.webContents.send('update_available');
+autoUpdater.on('update-available', (info) => {
+    mainWindow.webContents.send('update_available', info);
 });
 
-autoUpdater.on('update-downloaded', () => {
-    mainWindow.webContents.send('update_downloaded');
+autoUpdater.on('update-not-available', (info) => {
+    mainWindow.webContents.send('update_not_available', info);
+});
+
+autoUpdater.on('update-downloaded', (info) => {
+    mainWindow.webContents.send('update_downloaded', info);
+});
+
+autoUpdater.on('checking-for-update', () => {
+    mainWindow.webContents.send('checking_for_update');
+});
+
+autoUpdater.on('error', (err) => {
+    if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('update_error', err.toString());
+    }
 });
 
 ipcMain.on('restart_app', () => {

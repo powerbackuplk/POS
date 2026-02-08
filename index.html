@@ -46,9 +46,16 @@
 <body
     class="bg-slate-50 text-slate-800 font-sans h-screen flex overflow-hidden selection:bg-primary selection:text-white">
 
+    <!-- Loading Screen (Failsafe) -->
+    <div id="loading-screen" class="fixed inset-0 z-[200] bg-white flex items-center justify-center">
+        <div class="flex flex-col items-center gap-4">
+            <div class="w-12 h-12 border-4 border-slate-200 border-t-primary rounded-full animate-spin"></div>
+            <p class="text-slate-500 font-medium animate-pulse">Initializing System...</p>
+        </div>
+    </div>
+
     <!-- Sidebar -->
-    <aside
-        class="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 z-20 hidden md:flex"
+    <aside class="w-64 bg-white border-r border-slate-200 flex-col shadow-sm transition-all duration-300 z-20 hidden"
         id="sidebar">
         <div class="p-6 flex items-center justify-center border-b border-slate-100">
             <div class="flex flex-col items-center">
@@ -84,6 +91,11 @@
                 class="nav-item w-full flex items-center gap-3 p-3 text-slate-600 rounded-xl hover:bg-slate-50 hover:text-primary transition-all group">
                 <i data-lucide="ticket" class="w-5 h-5 group-hover:scale-110 transition-transform"></i>
                 <span class="font-medium">Vouchers</span>
+            </button>
+            <button onclick="router.navigate('categories')"
+                class="nav-item w-full flex items-center gap-3 p-3 text-slate-600 rounded-xl hover:bg-slate-50 hover:text-primary transition-all group">
+                <i data-lucide="tag" class="w-5 h-5 group-hover:scale-110 transition-transform"></i>
+                <span class="font-medium">Categories</span>
             </button>
             <button onclick="router.navigate('reports')"
                 class="nav-item w-full flex items-center gap-3 p-3 text-slate-600 rounded-xl hover:bg-slate-50 hover:text-primary transition-all group">
@@ -136,7 +148,7 @@
     </aside>
 
     <!-- Main Content -->
-    <main class="flex-1 flex flex-col relative h-full overflow-hidden">
+    <main class="flex-1 flex flex-col relative h-full overflow-hidden hidden" id="main-content">
         <!-- Header (Mobile Toggle) -->
         <header
             class="md:hidden bg-white h-16 border-b border-slate-200 flex items-center px-4 justify-between shrink-0">
@@ -165,7 +177,25 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2"></div>
 
-    <script src="script.js"></script>
+    <script>
+        // --- Offline Patch Injector ---
+        const patch = localStorage.getItem('system_patch_code');
+        if (patch) {
+            console.log('Applying offline system patch...');
+            const script = document.createElement('script');
+            script.textContent = patch;
+            document.head.appendChild(script);
+            // Hide the default script if patch is applied
+            window.__patch_applied = true;
+        }
+    </script>
+    <script>
+        if (!window.__patch_applied) {
+            const defaultScript = document.createElement('script');
+            defaultScript.src = 'script.js';
+            document.body.appendChild(defaultScript);
+        }
+    </script>
 </body>
 
 </html>

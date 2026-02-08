@@ -1,7 +1,8 @@
 {
   "name": "pos-system",
-  "version": "1.0.1",
+  "version": "1.0.4",
   "description": "Wooden Gift Shop POS System",
+  "author": "powerbackup.lk",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

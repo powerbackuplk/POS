@@ -127,3 +127,10 @@
         transform: rotate(360deg);
     }
 }
+
+/* Auth Hiding */
+body.is-logged-out aside,
+body.is-logged-out main,
+body.is-logged-out .h-8.bg-white {
+    display: none !important;
+}
